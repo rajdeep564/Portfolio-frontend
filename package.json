@@ -19,6 +19,7 @@
         "@tailwindcss/postcss": "^4.1.18",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
+        "lenis": "^1.3.32",
         "lucide-react": "^0.562.0",
         "motion": "^12.23.27",
         "next": "^16.4.6",

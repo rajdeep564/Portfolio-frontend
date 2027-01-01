@@ -273,6 +273,42 @@
 }
 
 /* Each name appears as its building finishes rising. */
+/* Commits fill in week by week. Squares light up under the mouse and cool down slowly. */
+.commit-map rect {
+  --empty: color-mix(in oklab, var(--foreground) 7%, var(--background));
+  fill: var(--empty);
+  transition: fill 1.4s ease-out;
+}
+
+.commit-map [data-level="1"] {
+  fill: color-mix(in oklab, var(--primary) 74%, var(--background));
+}
+
+.commit-map [data-level="2"] {
+  fill: color-mix(in oklab, var(--primary) 87%, var(--background));
+}
+
+.commit-map [data-level="3"] {
+  fill: var(--primary);
+}
+
+.commit-map rect:hover {
+  fill: var(--primary);
+  transition-duration: 0s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .commit-map rect:not([data-level="0"]) {
+    animation: commit 0.5s ease-out backwards;
+  }
+}
+
+@keyframes commit {
+  from {
+    fill: var(--empty);
+  }
+}
+
 /* Hero text leaves quickly, then the next text arrives line by line. */
 .hero-text {
   transition:
@@ -344,6 +380,15 @@
     transform: var(--food-at) scale(0.15);
     opacity: 0.4;
   }
+}
+
+/* The page still scrolls. Only the bar is hidden. */
+html {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
 }
 
 @layer base {

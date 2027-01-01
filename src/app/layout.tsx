@@ -1,3 +1,4 @@
+import SmoothScroll from "@/components/smooth-scroll";
 import OnekoCat from "@/components/oneko-cat";
 import SiteHeader from "@/components/site-header";
 import StructuredData from "@/components/structured-data";
@@ -89,6 +90,7 @@ export default function RootLayout({
             <SiteHeader />
             {children}
             <OnekoCat />
+            <SmoothScroll />
             <TabNap />
           </TooltipProvider>
         </ThemeProvider>

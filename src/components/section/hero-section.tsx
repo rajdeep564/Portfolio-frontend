@@ -1,13 +1,14 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
+import CommitMap from "@/components/commit-map";
 import { SHOW_STOP_EVENT } from "@/components/show-on-map";
 import SystemMap from "@/components/system-map/system-map";
 import { STOPS } from "@/components/system-map/stops";
 import { Button } from "@/components/ui/button";
 import { DATA } from "@/data/resume";
+import { scrollToElement } from "@/lib/smooth-scroll";
 import { cn } from "@/lib/utils";
 
 const SWAP_MS = 180;
@@ -101,7 +102,7 @@ export default function HeroSection() {
       wasOpenRef.current = true;
       detailRef.current?.focus({ preventScroll: true });
       // On small screens the map and the details stack below the intro.
-      if (window.innerWidth < 1024) mapRef.current?.scrollIntoView({ block: "start" });
+      if (window.innerWidth < 1024) scrollToElement(mapRef.current);
       return;
     }
     if (wasOpenRef.current) startRef.current?.focus({ preventScroll: true });
@@ -111,7 +112,7 @@ export default function HeroSection() {
   useEffect(() => {
     function onShowStop(event: Event) {
       select((event as CustomEvent<number>).detail);
-      document.getElementById("hero")?.scrollIntoView();
+      scrollToElement(document.getElementById("hero"));
     }
     window.addEventListener(SHOW_STOP_EVENT, onShowStop);
     return () => window.removeEventListener(SHOW_STOP_EVENT, onShowStop);
@@ -143,11 +144,7 @@ export default function HeroSection() {
             stop && "lg:hidden"
           )}
         >
-          <img
-            src={DATA.avatarUrl}
-            alt={`${DATA.name}, ${DATA.role}`}
-            className="mb-6 size-20 rounded-2xl"
-          />
+          <CommitMap />
           <h1 className="text-5xl font-semibold leading-[0.95] tracking-tighter sm:text-6xl xl:text-7xl">
             {DATA.name}
           </h1>
