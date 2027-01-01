@@ -459,7 +459,7 @@ export default function OnekoCat() {
       }
 
       if (game.active) {
-        if (now < playDeadline) return;
+        if (!game.waiting || now < playDeadline) return;
         endPlay();
         say("Maybe later then...");
       }
