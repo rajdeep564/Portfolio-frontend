@@ -11,25 +11,92 @@ import { DATA } from "@/data/resume";
 import { cn } from "@/lib/utils";
 
 const SWAP_MS = 180;
+// On small screens the map follows a request by itself, once per visit.
+const TOUR_DELAY_MS = 1200;
+const TOUR_STOP_MS = 4500;
+const TOUR_KEY = "map-tour-seen";
+
+function tourSeen() {
+  try {
+    return window.sessionStorage.getItem(TOUR_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
+
+function markTourSeen() {
+  try {
+    window.sessionStorage.setItem(TOUR_KEY, "1");
+  } catch {
+    // Storage is blocked, so the tour never starts either.
+  }
+}
 
 export default function HeroSection() {
   const [active, setActive] = useState<number | null>(null);
   // The text on screen. It fades out before the next stop's text comes in.
   const [shown, setShown] = useState<number | null>(null);
   const leaving = active !== shown;
+  const [touring, setTouring] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const [mapInView, setMapInView] = useState(false);
   const detailRef = useRef<HTMLHeadingElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
   const stop = shown === null ? null : STOPS[shown];
+  // The tour shows a short caption. The full details are for visitors who choose a stop.
+  const open = stop !== null && !touring;
+
+  /** The visitor takes over from the tour. */
+  function select(next: number | null) {
+    markTourSeen();
+    setTouring(false);
+    setActive(next);
+  }
 
   useEffect(() => {
     if (active === shown) return;
-    const timer = window.setTimeout(() => setShown(active), SWAP_MS);
+    const timer = window.setTimeout(() => {
+      setShown(active);
+      if (active === null) setTouring(false);
+    }, SWAP_MS);
     return () => window.clearTimeout(timer);
   }, [active, shown]);
 
   useEffect(() => {
+    if (!mapRef.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setMapInView(entry.intersectionRatio >= 0.8),
+      { threshold: 0.8 }
+    );
+    observer.observe(mapRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!mapReady || !mapInView || touring || active !== null || tourSeen()) return;
+    if (!window.matchMedia("(width < 64rem) and (prefers-reduced-motion: no-preference)").matches) return;
+    const timer = window.setTimeout(() => {
+      markTourSeen();
+      setTouring(true);
+      setActive(0);
+    }, TOUR_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [mapReady, mapInView, touring, active]);
+
+  // The tour waits while the map is scrolled out of view.
+  useEffect(() => {
+    if (!touring || !mapInView || active === null) return;
+    const timer = window.setTimeout(
+      () => setActive(active === STOPS.length - 1 ? null : active + 1),
+      TOUR_STOP_MS
+    );
+    return () => window.clearTimeout(timer);
+  }, [touring, mapInView, active]);
+
+  useEffect(() => {
+    if (touring || active !== shown) return;
     if (shown !== null) {
       wasOpenRef.current = true;
       detailRef.current?.focus({ preventScroll: true });
@@ -38,11 +105,12 @@ export default function HeroSection() {
       return;
     }
     if (wasOpenRef.current) startRef.current?.focus({ preventScroll: true });
-  }, [shown]);
+    wasOpenRef.current = false;
+  }, [shown, active, touring]);
 
   useEffect(() => {
     function onShowStop(event: Event) {
-      setActive((event as CustomEvent<number>).detail);
+      select((event as CustomEvent<number>).detail);
       document.getElementById("hero")?.scrollIntoView();
     }
     window.addEventListener(SHOW_STOP_EVENT, onShowStop);
@@ -92,7 +160,7 @@ export default function HeroSection() {
               ref={startRef}
               size="lg"
               className="cursor-pointer px-5"
-              onClick={() => setActive(0)}
+              onClick={() => select(0)}
             >
               Follow a request
               <ArrowRight className="size-4" aria-hidden />
@@ -107,10 +175,32 @@ export default function HeroSection() {
       </div>
 
       <div ref={mapRef} className="mt-6 scroll-mt-14 lg:absolute lg:inset-0 lg:-z-10 lg:mt-0">
-        <SystemMap active={active} onSelect={setActive} />
+        <SystemMap active={active} onSelect={select} onReady={setMapReady} />
+        {/* The space is always kept, so the page below never jumps. */}
+        {!open && (
+          <div className="flex min-h-28 items-start gap-4 px-6 pt-4 lg:hidden">
+            {stop && shown !== null && (
+              <>
+                <div key={stop.label} data-leaving={leaving} className="hero-text hero-detail flex-1">
+                  <p className="leading-snug text-pretty">{stop.step}</p>
+                  <p className="mt-1.5 font-semibold text-primary">{stop.proof}</p>
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="-mr-2 -mt-2 size-11 cursor-pointer"
+                  aria-label="Stop the tour"
+                  onClick={() => setActive(null)}
+                >
+                  <X className="size-4" aria-hidden />
+                </Button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      {stop && shown !== null && (
+      {open && shown !== null && (
         <div className="pointer-events-none z-10 mx-auto w-full max-w-7xl px-6 pb-6 lg:px-10 lg:pb-0">
           <article className="pointer-events-auto max-w-xl lg:w-[38%]">
             <div

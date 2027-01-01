@@ -41,6 +41,38 @@ function Tram() {
   );
 }
 
+/** Opens the case study, or the live site when there is none. */
+function ProjectScreen({ stop }: { stop: number }) {
+  const { label, project, screen } = STOPS[stop];
+  const link = project.links.at(0);
+  const frame = "block overflow-hidden rounded-xl border border-border bg-card shadow-xl shadow-black/8 dark:shadow-black/40";
+  const image = (
+    <img
+      src={screen.src}
+      alt={`${label} product screen`}
+      width={1600}
+      height={screen.height}
+      loading="lazy"
+      className="h-auto w-full"
+    />
+  );
+  if (!link) return <div className={frame}>{image}</div>;
+  return (
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${label}: ${link.label}`}
+      className={cn(
+        frame,
+        "transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/12",
+      )}
+    >
+      {image}
+    </a>
+  );
+}
+
 export default function ProjectsSection() {
   return (
     <section id="projects" className="page-section">
@@ -62,22 +94,7 @@ export default function ProjectsSection() {
               className="project-stop absolute left-7 top-20 rounded-full sm:top-28 lg:top-44"
             />
             <figure className="project-screen lg:col-span-7">
-              <a
-                href={screen.src}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open the ${label} screen at full size`}
-                className="group block overflow-hidden rounded-xl border border-border bg-card shadow-xl shadow-black/8 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/12 dark:shadow-black/40"
-              >
-                <img
-                  src={screen.src}
-                  alt={`${label} product screen`}
-                  width={1600}
-                  height={screen.height}
-                  loading="lazy"
-                  className="h-auto w-full"
-                />
-              </a>
+              <ProjectScreen stop={i} />
               {screen.note && (
                 <figcaption className="mt-3 text-sm text-muted-foreground">
                   {screen.note}

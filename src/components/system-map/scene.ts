@@ -22,7 +22,7 @@ import {
   STOP_HEIGHTS,
   STOP_POSITIONS,
 } from "@/components/system-map/models";
-import { buildProps, ramp } from "@/components/system-map/props";
+import { buildProps } from "@/components/system-map/props";
 import type { MeshData } from "@/components/system-map/shapes";
 
 type Rgb = [number, number, number];
@@ -87,9 +87,6 @@ const SHADOW_SIZE = 1024;
 const DIMMED = 0.62;
 const DIM_SPEED = 4.5;
 const HOVER_SPEED = 10;
-// Buildings rise one after another when the map first appears.
-const RISE_SECONDS = 0.75;
-const RISE_GAP = 0.12;
 // The camera steps back a little on the way to the next stop.
 const PULL_BACK = 0.3;
 
@@ -221,10 +218,9 @@ const groundFragment = /* glsl */ `
   precision highp float;
   uniform sampler2D tMap;
   uniform vec4 uShadow;
-  uniform float uReveal;
   varying vec2 vUv;
   void main() {
-    float alpha = texture2D(tMap, vUv).r * uShadow.a * uReveal;
+    float alpha = texture2D(tMap, vUv).r * uShadow.a;
     gl_FragColor = vec4(uShadow.rgb * alpha, alpha);
   }
 `;
@@ -282,8 +278,6 @@ const EXTENT = (() => {
   };
 })();
 
-/** Rises past full size, then settles. */
-const easeOutBack = (t: number) => 1 + 2.3 * (t - 1) ** 3 + 1.3 * (t - 1) ** 2;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 // Trams ease out of one stop and into the next, then wait a moment.
@@ -424,7 +418,6 @@ export function createScene(
   const shadowUniforms = {
     tMap: { value: bakeShadow(renderer, mapGeometry) },
     uShadow: { value: theme.shadow },
-    uReveal: { value: 1 },
   };
   const ground = new Program(gl, {
     vertex: groundVertex,
@@ -469,7 +462,7 @@ export function createScene(
     shade.setParent(scene);
     shade.position.set(padX + x, Math.hypot(x, z) < 0.9 ? 0.24 : 0, padZ + z);
     shade.scale.set(0.75);
-    return { x, y, z, body, rotors, shade };
+    return { x, y, z, body, rotors };
   });
 
   const camera = new Camera(gl, { near: 0.1, far: 80 });
@@ -491,8 +484,6 @@ export function createScene(
   let cameraMoved = true;
   let activeStop: number | null = null;
   let hoveredStop: number | null = null;
-  // Seconds since the map appeared. A still map skips the entrance.
-  let age = still ? 60 : 0;
   let pullBack = 0;
   const hover = STOP_POSITIONS.map(() => 0);
   const bounce = STOP_POSITIONS.map(() => 0);
@@ -561,12 +552,11 @@ export function createScene(
 
   function draw() {
     bounce.fill(0);
-    const trafficScale = ramp(age, 1, 1.5);
     trams.forEach((tram, i) => {
       const guide = i === GUIDE;
       const scheduled = tramAt(clock + (i * TRIP_SECONDS) / TRAMS);
       const distance = guide ? along : scheduled.distance;
-      const scale = guide ? Math.min(focus * 2.5, 1) : (1 - Math.min(focus * 2.5, 1)) * trafficScale;
+      const scale = guide ? Math.min(focus * 2.5, 1) : 1 - Math.min(focus * 2.5, 1);
       tram.visible = scale > 0.01;
       tram.scale.set(Math.max(scale, 0.01));
       uniforms.uTrams.value[i] = tram.visible ? distance : -10;
@@ -582,24 +572,15 @@ export function createScene(
       }
     });
     const sizes = STOP_POSITIONS.map((_, i) => {
-      const risen = easeOutBack(Math.min(Math.max((age - 0.15 - i * RISE_GAP) / RISE_SECONDS, 0), 1));
-      const width = Math.max(risen * (1 + hover[i] * 0.05), 0.001);
-      return [width, Math.max(risen * (1 + bounce[i] + hover[i] * 0.07), 0.001)];
+      return [1 + hover[i] * 0.05, 1 + bounce[i] + hover[i] * 0.07];
     });
     uniforms.uSize.value = sizes;
-    shadowUniforms.uReveal.value = ramp(age, 0.4, 1.5);
     buildings.forEach((building, i) => building.scale.set(sizes[i][0], sizes[i][1], sizes[i][0]));
     props.forEach(({ part, move }) => move(part, clock));
-    const [padSize] = sizes[3];
-    drones.forEach(({ x, y, z, body, rotors, shade }, i) => {
+    drones.forEach(({ x, y, z, body, rotors }, i) => {
       // They drift together, each a beat behind the last, leaning into the movement.
       const beat = clock * 0.9 - i * 0.7;
-      // They take off from the pad once it has risen.
-      const flight = ramp(age, 0.9 + i * 0.15, 1.9 + i * 0.15);
-      const height = 0.45 + (y - 0.45) * flight + Math.sin(beat * 1.7) * 0.07;
-      body.position.set(padX + x * flight + Math.sin(beat) * 0.09, height, padZ + z * flight);
-      body.scale.set(Math.min(padSize, 1) * Math.max(ramp(age, 0.7, 1.1), 0.001));
-      shade.scale.set(0.75 * Math.max(flight, 0.001));
+      body.position.set(padX + x + Math.sin(beat) * 0.09, y + Math.sin(beat * 1.7) * 0.07, padZ + z);
       body.rotation.z = -Math.cos(beat) * 0.1;
       body.rotation.x = 0.05;
       rotors.forEach((rotor, j) => {
@@ -620,7 +601,6 @@ export function createScene(
     const seconds = Math.max(now - lastTime, 0) / 1000;
     lastTime = now;
     clock += Math.min(seconds, 0.05);
-    age += Math.min(seconds, 0.05);
     const hoverBlend = 1 - Math.exp(-seconds * HOVER_SPEED);
     hover.forEach((value, i) => {
       hover[i] = value + ((hoveredStop === i && activeStop === null ? 1 : 0) - value) * hoverBlend;

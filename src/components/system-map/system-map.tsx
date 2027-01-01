@@ -10,9 +10,11 @@ type SceneHandle = ReturnType<typeof import("@/components/system-map/scene").cre
 export default function SystemMap({
   active,
   onSelect,
+  onReady,
 }: {
   active: number | null;
   onSelect: (stop: number) => void;
+  onReady: (ready: boolean) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const labelRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -41,7 +43,12 @@ export default function SystemMap({
               label.style.opacity = overText ? "0" : "1";
             }),
         });
-        setStatus("ready");
+        // The first frame is the slow one. The fade starts once it is done, so it stays smooth.
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (!cancelled) setStatus("ready");
+          });
+        });
       })
       .catch(() => {
         if (!cancelled) setStatus("unavailable");
@@ -58,6 +65,8 @@ export default function SystemMap({
     sceneRef.current?.setDark(dark);
   }, [dark, status]);
 
+  useEffect(() => onReady(status === "ready"), [status, onReady]);
+
   useEffect(() => {
     if (status === "ready") sceneRef.current?.focusStop(active);
   }, [active, status]);
@@ -67,7 +76,7 @@ export default function SystemMap({
   return (
     <div
       className={cn(
-        "relative aspect-square w-full overflow-hidden transition-opacity duration-700 sm:aspect-4/3 lg:absolute lg:inset-0 lg:aspect-auto",
+        "relative aspect-square w-full overflow-hidden transition-opacity duration-1000 ease-out sm:aspect-4/3 lg:absolute lg:inset-0 lg:aspect-auto",
         status === "ready" ? "opacity-100" : "opacity-0"
       )}
     >
@@ -99,9 +108,7 @@ export default function SystemMap({
               data-away={active !== null && active !== i}
             >
               <span
-                style={{ animationDelay: `${0.5 + i * 0.12}s` }}
                 className={cn(
-                  status === "ready" && "map-label",
                   "whitespace-nowrap rounded-md px-1.5 py-0.5 transition-[color,background-color,opacity,translate] duration-300 group-hover:-translate-y-1 group-hover:bg-foreground group-hover:text-background",
                   active === i ? "bg-foreground text-background" : "bg-background/80 text-foreground"
                 )}

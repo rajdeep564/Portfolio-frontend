@@ -273,19 +273,6 @@
 }
 
 /* Each name appears as its building finishes rising. */
-@media (prefers-reduced-motion: no-preference) {
-  .map-label {
-    animation: map-label 0.5s ease-out backwards;
-  }
-}
-
-@keyframes map-label {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem);
-  }
-}
-
 /* Hero text leaves quickly, then the next text arrives line by line. */
 .hero-text {
   transition:
