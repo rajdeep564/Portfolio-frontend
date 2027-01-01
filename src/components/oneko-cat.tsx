@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Cat, EyeOff, Fish, Hand, Heart, PawPrint, Volleyball } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { createBallGame } from "@/components/mochi-play";
 import { DATA } from "@/data/resume";
 
 const PET_NAME = "Mochi";
@@ -23,31 +24,12 @@ const PLAY_TIMEOUT_MS = 12000;
 const PLAY_THROWS = 4;
 const EAT_MS = 2200;
 const MOUTH_OFFSET = 3;
-const BALL_SIZE = 18;
-const BALL_RADIUS = BALL_SIZE / 2;
-const BALL_REACH = 22;
-const BATS_PER_THROW = 2;
-const BAT_MS = 550;
-const NOTICE_MS = 350;
-const GRAVITY = 1500;
-const BOUNCE = 0.62;
-const BOUNCE_GRIP = 0.86;
-const MIN_BOUNCE_SPEED = 70;
-const ROLL_FRICTION = 2.6;
-const AIR_DRAG = 0.15;
-const WALL_BOUNCE = 0.6;
-const THROW_LIFT = 430;
-const THROW_SECONDS = 1.15;
-const MAX_STEP_SECONDS = 0.033;
+const MAX_STEP_SECONDS = 0.05;
 const ADOPT_URL = "https://mochi.is-a.bot/#adopt";
 
 const SPRITES: Record<string, [number, number][]> = {
   idle: [[-3, -3]],
   eating: [[-3, -2], [-3, -3]],
-  batN: [[0, 0], [0, -1]],
-  batE: [[-2, -2], [-2, -3]],
-  batS: [[-7, -1], [-6, -2]],
-  batW: [[-4, 0], [-4, -1]],
   alert: [[-7, -3]],
   scratchSelf: [[-5, 0], [-6, 0], [-7, 0]],
   tired: [[-3, -2]],
@@ -60,6 +42,12 @@ const SPRITES: Record<string, [number, number][]> = {
   SW: [[-5, -3], [-6, -1]],
   W: [[-4, -2], [-4, -3]],
   NW: [[-1, 0], [-1, -1]],
+  crouchE: [[-5, -2]],
+  crouchW: [[-6, -1]],
+  pounceE: [[-5, -1]],
+  pounceW: [[-5, -3]],
+  leapE: [[0, -2]],
+  leapW: [[-1, 0]],
 };
 
 const SHY_THOUGHTS = ["Psst... touch me!", "Hello? Click me!", "Over here! I'm friendly."];
@@ -77,17 +65,7 @@ type Action = "pet" | "feed" | "play" | "toggleSit" | "hide" | "show";
 type Actions = Record<Action, () => void>;
 type PetMode = "active" | "sitting" | "hidden";
 type SavedMode = { mode: PetMode; x: number; y: number };
-type Item = { kind: "fish" | "ball"; x: number; y: number };
-type BallBody = {
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  spin: number;
-  squash: number;
-};
+type Food = { x: number; y: number };
 type FloatingHeart = { id: number; x: number; y: number; delay: number };
 
 function pick(lines: string[]) {
@@ -149,7 +127,7 @@ export default function OnekoCat() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const spriteRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const ballRef = useRef<HTMLDivElement>(null);
+  const playRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<Actions | null>(null);
   const toggleMenuRef = useRef<(() => void) | null>(null);
 
@@ -158,17 +136,19 @@ export default function OnekoCat() {
   const [petMode, setPetMode] = useState<PetMode>("active");
   const [inviting, setInviting] = useState(false);
   const [love, setLove] = useState(0);
-  const [item, setItem] = useState<Item | null>(null);
+  const [food, setFood] = useState<Food | null>(null);
   const [hearts, setHearts] = useState<FloatingHeart[]>([]);
 
   useEffect(() => {
     const button = buttonRef.current;
     const sprite = spriteRef.current;
     const panel = panelRef.current;
+    const playground = playRef.current;
     if (
       !button ||
       !sprite ||
       !panel ||
+      !playground ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       return;
@@ -188,6 +168,7 @@ export default function OnekoCat() {
     let idleAnimationFrame = 0;
     let lastPointerAt = -Infinity;
     let lastPointerType = "mouse";
+    let lastPointer: { x: number; y: number } | null = null;
     let lastFrameAt = 0;
     let lastPhotoAt = performance.now();
     let nextThoughtAt = performance.now() + THOUGHT_INTERVAL_MS;
@@ -199,13 +180,10 @@ export default function OnekoCat() {
     let goal: {
       x: number;
       y: number;
-      track?: () => void;
       onArrive: (now: number) => void;
     } | null = null;
     let pose: { name: string; until: number; onEnd?: () => void } | null = null;
-    let body: BallBody = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, squash: 0 };
     let lastStepAt = 0;
-    let batsLeft = 0;
     let throwsLeft = 0;
     let playDeadline = 0;
     let speechTimer: number | undefined;
@@ -247,14 +225,16 @@ export default function OnekoCat() {
       return Math.min(Math.max(32, value), window.innerHeight - 32);
     }
 
-    function setSprite(name: string, frame: number) {
+    // gap moves her down by the empty rows under her feet.
+    function setSprite(name: string, frame: number, gap = 0) {
       const sprites = SPRITES[name];
       const [spriteX, spriteY] = sprites[frame % sprites.length];
       sprite!.style.backgroundPosition = `${spriteX * 32}px ${spriteY * 32}px`;
+      sprite!.style.transform = gap ? `translateY(${gap}px)` : "";
     }
 
-    function placePet() {
-      button!.style.transform = `translate(${x - 22}px, ${y - 22}px)`;
+    function placePet(lift = 0) {
+      button!.style.transform = `translate(${x - 22}px, ${y - 22 - lift}px)`;
     }
 
     function placePanel() {
@@ -276,134 +256,42 @@ export default function OnekoCat() {
       setMenuOpen(false);
     }
 
+    const game = createBallGame(playground, {
+      place(nextX, nextY, lift) {
+        x = nextX;
+        y = nextY;
+        placePet(lift);
+      },
+      show: setSprite,
+      callSpot: () => (lastPointerType === "touch" ? null : lastPointer),
+      grabbed: () => say("Mine.", 1500),
+      caught() {
+        throwsLeft -= 1;
+        if (throwsLeft > 0) return;
+        endPlay();
+        pose = { name: "scratchSelf", until: performance.now() + 1500 };
+        addLove(3);
+        spawnHearts(5);
+        say("That was so fun!");
+      },
+      brought() {
+        playDeadline = performance.now() + PLAY_TIMEOUT_MS;
+        say("Throw again!");
+      },
+    });
+
     function endPlay() {
       throwsLeft = 0;
       goal = null;
-      setItem(null);
-    }
-
-    function showBall(ballX: number, ballY: number) {
-      body = { x: ballX, y: ballY, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, squash: 0 };
-      setItem({ kind: "ball", x: ballX, y: ballY });
-    }
-
-    function drawBall(element: HTMLDivElement) {
-      const [shadow, hop] = Array.from(element.children) as HTMLElement[];
-      const skin = hop.firstElementChild as HTMLElement;
-      element.style.transform = `translate(${body.x - BALL_RADIUS}px, ${body.y - BALL_RADIUS}px)`;
-      hop.style.transform = `translateY(${-body.z}px) scale(${1 + body.squash}, ${1 - body.squash})`;
-      skin.style.transform = `rotate(${body.spin}rad)`;
-      shadow.style.transform = `scale(${1 - Math.min(body.z / 140, 0.6)})`;
-      shadow.style.opacity = String(1 - Math.min(body.z / 200, 0.65));
-    }
-
-    function bounceOffWalls() {
-      const maxX = window.innerWidth - BALL_RADIUS;
-      const maxY = window.innerHeight - BALL_RADIUS;
-      if (body.x < BALL_RADIUS || body.x > maxX) {
-        body.x = Math.min(Math.max(BALL_RADIUS, body.x), maxX);
-        body.vx *= -WALL_BOUNCE;
-      }
-      if (body.y < BALL_RADIUS || body.y > maxY) {
-        body.y = Math.min(Math.max(BALL_RADIUS, body.y), maxY);
-        body.vy *= -WALL_BOUNCE;
-      }
-    }
-
-    // x and y are the ground, and z is the height above it.
-    function stepBall(seconds: number) {
-      body.vz -= GRAVITY * seconds;
-      body.z += body.vz * seconds;
-      if (body.z <= 0) {
-        body.z = 0;
-        if (body.vz < -MIN_BOUNCE_SPEED) {
-          body.squash = Math.min(0.32, -body.vz / 1400);
-          body.vz *= -BOUNCE;
-          body.vx *= BOUNCE_GRIP;
-          body.vy *= BOUNCE_GRIP;
-        } else {
-          body.vz = 0;
-        }
-      }
-      const drag = Math.exp(-(body.z === 0 ? ROLL_FRICTION : AIR_DRAG) * seconds);
-      body.vx *= drag;
-      body.vy *= drag;
-      body.x += body.vx * seconds;
-      body.y += body.vy * seconds;
-      bounceOffWalls();
-      const speed = Math.hypot(body.vx, body.vy);
-      body.spin += ((Math.sign(body.vx) || 1) * (speed * seconds)) / BALL_RADIUS;
-      body.squash *= Math.exp(-14 * seconds);
-    }
-
-    function finishThrow(now: number) {
-      throwsLeft -= 1;
-      playDeadline = now + PLAY_TIMEOUT_MS;
-      if (throwsLeft > 0) {
-        say("Got it! Throw again!");
-        return;
-      }
-      endPlay();
-      pose = { name: "scratchSelf", until: now + 1500 };
-      addLove(3);
-      spawnHearts(5);
-      say("That was so fun!");
-    }
-
-    // She stops at the ball's edge so she stays in front of it, not under it.
-    function aimAtBall() {
-      if (!goal) return;
-      const distance = Math.hypot(x - body.x, y - body.y) || 1;
-      goal.x = clampX(body.x + ((x - body.x) / distance) * BALL_REACH);
-      goal.y = clampY(body.y + ((y - body.y) / distance) * BALL_REACH);
-    }
-
-    function chaseBall() {
-      goal = { x, y, track: aimAtBall, onArrive: batBall };
-      aimAtBall();
-    }
-
-    function hitBall() {
-      const angle = Math.atan2(body.y - y, body.x - x) + (Math.random() - 0.5);
-      const speed = 190 + Math.random() * 120;
-      body.vx = Math.cos(angle) * speed;
-      body.vy = Math.sin(angle) * speed;
-      body.vz = 170 + Math.random() * 110;
-    }
-
-    function batBall(now: number) {
-      const toBallX = body.x - x;
-      const toBallY = body.y - y;
-      const horizontal = Math.abs(toBallX) > Math.abs(toBallY);
-      const side = horizontal ? (toBallX > 0 ? "batE" : "batW") : toBallY > 0 ? "batS" : "batN";
-      playDeadline = now + PLAY_TIMEOUT_MS;
-      pose = {
-        name: side,
-        until: now + BAT_MS,
-        onEnd: () => {
-          const canReach = Math.hypot(body.x - x, body.y - y) < BALL_REACH * 2;
-          if (!canReach) {
-            chaseBall();
-          } else if (batsLeft > 0) {
-            batsLeft -= 1;
-            hitBall();
-            chaseBall();
-          } else {
-            finishThrow(performance.now());
-          }
-        },
-      };
+      game.stop();
+      targetX = x;
+      targetY = y;
     }
 
     function throwBall(nextX: number, nextY: number) {
-      body.vx = (nextX - body.x) / THROW_SECONDS;
-      body.vy = (nextY - body.y) / THROW_SECONDS;
-      body.vz = THROW_LIFT;
-      const now = performance.now();
-      playDeadline = now + PLAY_TIMEOUT_MS;
-      batsLeft = BATS_PER_THROW;
-      pose = { name: "alert", until: now + NOTICE_MS, onEnd: chaseBall };
-      goal = null;
+      playDeadline = performance.now() + PLAY_TIMEOUT_MS;
+      say("");
+      game.throwTo(nextX, nextY);
     }
 
     function napOnServer(now: number) {
@@ -453,13 +341,13 @@ export default function OnekoCat() {
       feed() {
         closeMenu();
         endPlay();
-        setItem({ kind: "fish", x, y: y + MOUTH_OFFSET });
+        setFood({ x, y: y + MOUTH_OFFSET });
         say("Nom nom nom...", EAT_MS);
         pose = {
           name: "eating",
           until: performance.now() + EAT_MS,
           onEnd: () => {
-            setItem(null);
+            setFood(null);
             addLove(2);
             spawnHearts(5);
             say(pick(FEED_LINES));
@@ -470,7 +358,10 @@ export default function OnekoCat() {
         closeMenu();
         throwsLeft = PLAY_THROWS;
         playDeadline = performance.now() + PLAY_TIMEOUT_MS;
-        showBall(clampX(x + 56), clampY(y));
+        setFood(null);
+        pose = null;
+        goal = null;
+        game.start(clampX(x), clampY(y));
         say("Click an empty spot to throw my ball!", 5000);
       },
       toggleSit() {
@@ -488,6 +379,7 @@ export default function OnekoCat() {
       hide() {
         closeMenu();
         endPlay();
+        setFood(null);
         stopInviting();
         pose = null;
         window.clearTimeout(speechTimer);
@@ -508,7 +400,7 @@ export default function OnekoCat() {
         return;
       }
       endPlay();
-      setItem(null);
+      setFood(null);
       pose = null;
       stopInviting();
       isMenuOpen = true;
@@ -566,28 +458,26 @@ export default function OnekoCat() {
         if (isInviting) stopInviting();
       }
 
-      const playing = throwsLeft > 0;
-      if (playing && now > playDeadline) {
+      if (game.active) {
+        if (now < playDeadline) return;
         endPlay();
         say("Maybe later then...");
       }
-      if (currentMode === "sitting" && !goal && throwsLeft === 0) {
+      if (currentMode === "sitting" && !goal) {
         idle();
         return;
       }
-      if (!goal && !playing && now > nextThoughtAt) {
+      if (!goal && now > nextThoughtAt) {
         nextThoughtAt = now + THOUGHT_INTERVAL_MS;
         say(pick(touched ? THOUGHTS : SHY_THOUGHTS));
       }
 
       const pointerActive = now - lastPointerAt < POINTER_IDLE_MS;
       if (goal) {
-        goal.track?.();
         targetX = goal.x;
         targetY = goal.y;
       } else if (
         !pointerActive &&
-        !playing &&
         idleAnimation === null &&
         idleTime > WANDER_REST_FRAMES
       ) {
@@ -637,11 +527,7 @@ export default function OnekoCat() {
     }
 
     function onAnimationFrame(now: number) {
-      const ball = ballRef.current;
-      if (ball) {
-        stepBall(Math.min((now - lastStepAt) / 1000, MAX_STEP_SECONDS));
-        drawBall(ball);
-      }
+      game.step(Math.min((now - lastStepAt) / 1000, MAX_STEP_SECONDS));
       lastStepAt = now;
       if (now - lastFrameAt > FRAME_MS) {
         lastFrameAt = now;
@@ -653,6 +539,7 @@ export default function OnekoCat() {
 
     function onPointerMove(event: PointerEvent) {
       if (event.pointerType === "touch") return;
+      lastPointer = { x: event.clientX, y: event.clientY };
       followPointer(event);
     }
 
@@ -695,6 +582,7 @@ export default function OnekoCat() {
     const introTimer = window.setTimeout(() => {
       if (currentMode !== "active") return;
       if (touched) {
+        if (game.active) return;
         say("You're back! I missed you.");
         return;
       }
@@ -722,6 +610,7 @@ export default function OnekoCat() {
     animationId = window.requestAnimationFrame(onAnimationFrame);
 
     return () => {
+      game.stop();
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerdown", onPointerDown);
@@ -823,13 +712,13 @@ export default function OnekoCat() {
       )}
 
       <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-        {item?.kind === "fish" && (
+        {food && (
           <span
             className="pet-food"
             style={
               {
-                "--food-at": `translate(${item.x - 9}px, ${item.y - 7}px)`,
-                transform: `translate(${item.x - 9}px, ${item.y - 7}px)`,
+                "--food-at": `translate(${food.x - 9}px, ${food.y - 7}px)`,
+                transform: `translate(${food.x - 9}px, ${food.y - 7}px)`,
                 animationDuration: `${EAT_MS}ms`,
               } as React.CSSProperties
             }
@@ -837,22 +726,7 @@ export default function OnekoCat() {
             🐟
           </span>
         )}
-        {item?.kind === "ball" && (
-          <div
-            ref={ballRef}
-            className="pet-ball"
-            style={{
-              width: BALL_SIZE,
-              height: BALL_SIZE,
-              transform: `translate(${item.x - BALL_RADIUS}px, ${item.y - BALL_RADIUS}px)`,
-            }}
-          >
-            <div className="pet-ball-shadow" />
-            <div className="pet-ball-hop">
-              <div className="pet-ball-skin" />
-            </div>
-          </div>
-        )}
+        <div ref={playRef} />
         {hearts.map((heart) => (
           <Heart
             key={heart.id}
