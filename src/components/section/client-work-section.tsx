@@ -1,67 +1,51 @@
-import { ProjectCard } from "@/components/project-card";
-import { DATA } from "@/data/resume";
 import { ArrowUpRight } from "lucide-react";
+import { DATA } from "@/data/resume";
 
 const { featured, sites, partner } = DATA.clientWork;
-const LINK_CARD_CLASS =
-  "flex flex-col gap-1 rounded-xl border border-border p-6 transition-colors hover:border-primary/50";
 
 export default function ClientWorkSection() {
   return (
-    <div className="flex min-h-0 flex-col gap-y-6">
-      <div className="flex flex-col gap-y-2">
-        <h2 className="text-xl font-bold border-l-2 border-primary pl-3">
-          Client Websites &amp; Growth
-        </h2>
-        <p className="text-muted-foreground text-pretty">
-          Beyond product engineering, I design and build websites for businesses
-          and help them get found.
+    <section id="client-work" className="page-section">
+      <div className="grid gap-6 lg:grid-cols-12 lg:gap-10">
+        <h2 className="section-title reveal lg:col-span-7">Websites I&apos;ve shipped for clients</h2>
+        <p className="reveal max-w-md self-end text-lg leading-relaxed text-muted-foreground text-pretty lg:col-span-5">
+          I design and build sites for businesses, then handle their SEO and digital marketing so
+          people can find them.
         </p>
       </div>
-      <div className="grid gap-3">
-        <ProjectCard
-          title={featured.name}
-          context={featured.domain}
-          description={featured.description}
-          tags={featured.services}
-          links={[{ label: "Visit site", href: featured.href }]}
-        />
-        <div className="grid gap-3 sm:grid-cols-2">
-          {sites.map((site) => (
+      <ul className="mt-16 border-b border-border">
+        {[featured, ...sites].map((site) => (
+          <li key={site.href} className="border-t border-border">
             <a
-              key={site.href}
               href={site.href}
               target="_blank"
               rel="noopener noreferrer"
-              className={LINK_CARD_CLASS}
+              className="group reveal grid gap-3 py-8 lg:grid-cols-12 lg:items-baseline lg:gap-10"
             >
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="font-semibold leading-snug">{site.name}</h3>
-                <ArrowUpRight className="size-3.5 flex-none text-primary" aria-hidden />
-              </div>
-              <p className="text-xs font-medium text-primary">{site.domain}</p>
-              <p className="pt-2 text-sm leading-relaxed text-pretty text-muted-foreground">
+              <span className="flex items-center gap-3 text-3xl font-semibold tracking-tighter transition-[color,translate] duration-300 group-hover:translate-x-2 group-hover:text-primary sm:text-4xl lg:col-span-5">
+                {site.name}
+                <ArrowUpRight className="size-6 flex-none text-primary transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+              </span>
+              <span className="max-w-prose leading-relaxed text-muted-foreground text-pretty lg:col-span-7">
                 {site.description}
-              </p>
+              </span>
             </a>
-          ))}
-        </div>
+          </li>
+        ))}
+      </ul>
+      <p className="reveal mt-10 max-w-prose text-lg leading-relaxed text-pretty">
+        I&apos;m also a partner at{" "}
         <a
           href={partner.href}
           target="_blank"
           rel="noopener noreferrer"
-          className={LINK_CARD_CLASS}
+          className="font-medium text-primary underline underline-offset-4"
         >
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-semibold leading-snug">{partner.name}</h3>
-            <ArrowUpRight className="size-3.5 flex-none text-primary" aria-hidden />
-          </div>
-          <p className="text-xs font-medium text-primary">Partner</p>
-          <p className="pt-2 text-sm leading-relaxed text-pretty text-muted-foreground">
-            {partner.description}
-          </p>
+          {partner.name}
         </a>
-      </div>
-    </div>
+        , which builds custom AI agents and software for agencies, professional services and
+        e-commerce brands.
+      </p>
+    </section>
   );
 }

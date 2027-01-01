@@ -12,7 +12,7 @@ const BackgroundCubesGrid = dynamic(
 );
 
 const GLOW_COLOR = "#4a8c3a";
-const DARK_FACES = { topColor: "#121827", leftColor: "#1a2132", rightColor: "#222a3d" };
+const DARK_FACES = { topColor: "#181917", leftColor: "#20211e", rightColor: "#282a26" };
 const LIGHT_FACES = { topColor: "#fdfefb", leftColor: "#f1f4ec", rightColor: "#e6ebdf" };
 
 export default function ContactCubes() {

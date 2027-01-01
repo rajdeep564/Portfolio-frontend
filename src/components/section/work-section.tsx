@@ -2,27 +2,31 @@ import { DATA } from "@/data/resume";
 
 export default function WorkSection() {
   return (
-    <div className="grid gap-8">
-      {DATA.work.map((work) => (
-        <div key={work.company} className="grid gap-2">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-x-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="font-semibold leading-none">{work.company}</div>
-              <div className="font-sans text-sm text-muted-foreground">
-                {work.title} · {work.location}
-              </div>
+    <section id="work" className="page-section">
+      <h2 className="section-title reveal">Where I&apos;ve worked</h2>
+      <div className="mt-16">
+        {DATA.work.map((work) => (
+          <article
+            key={work.company}
+            className="grid gap-6 border-t border-border py-12 lg:grid-cols-12 lg:gap-10"
+          >
+            <div className="reveal lg:col-span-5">
+              <h3 className="text-2xl font-semibold tracking-tight sm:text-3xl">{work.company}</h3>
+              <p className="mt-2 text-muted-foreground">{work.title}</p>
+              <p className="mt-1 text-sm tabular-nums text-muted-foreground">
+                {work.start} to {work.end === "Present" ? "now" : work.end}
+              </p>
             </div>
-            <div className="text-xs tabular-nums text-muted-foreground flex-none">
-              {work.start} - {work.end}
-            </div>
-          </div>
-          <ul className="list-disc marker:text-primary pl-4 space-y-1 text-sm text-muted-foreground text-pretty">
-            {work.highlights.map((highlight) => (
-              <li key={highlight}>{highlight}</li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
+            <ul className="space-y-5 lg:col-span-7">
+              {work.highlights.map((highlight) => (
+                <li key={highlight} className="reveal max-w-prose leading-relaxed text-pretty">
+                  {highlight}
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }

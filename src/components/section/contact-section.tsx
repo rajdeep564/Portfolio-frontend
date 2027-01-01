@@ -3,12 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Send } from "lucide-react";
+import ContactCubes from "@/components/contact-cubes";
 import { Button } from "@/components/ui/button";
 import { DATA } from "@/data/resume";
 
 const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
 const FIELD_CLASS =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "w-full rounded-lg border border-input bg-secondary px-4 py-3 text-base placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const BUTTON_LABELS = {
   idle: "Send message",
   sending: "Sending...",
@@ -21,7 +22,8 @@ type Status = keyof typeof BUTTON_LABELS;
 function ButtonIcon({ status }: { status: Status }) {
   const reduceMotion = useReducedMotion();
 
-  if (reduceMotion) {
+  // The idle icon must match the server, which cannot know this setting.
+  if (reduceMotion && status !== "idle") {
     return status === "success" ? <Check className="size-4" /> : <Send className="size-4" />;
   }
 
@@ -107,85 +109,97 @@ export default function ContactSection() {
   }
 
   return (
-    <div className="border rounded-xl bg-background p-6 sm:p-10 flex flex-col gap-6 shadow-lg">
-      <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Get in Touch
-        </h2>
-        <p className="text-sm text-muted-foreground text-pretty">
-          Open to full stack and GenAI engineering roles. Send a message below
-          or email{" "}
-          <a
-            href={`mailto:${DATA.contact.email}`}
-            className="text-primary underline underline-offset-4"
+    <section id="contact" className="relative isolate scroll-mt-14 overflow-hidden">
+      <ContactCubes />
+      <div className="px-4 py-24 sm:px-6 lg:px-10 lg:py-36">
+        <div className="mx-auto grid max-w-6xl gap-12 rounded-3xl border bg-card p-6 shadow-xl sm:p-10 lg:grid-cols-12 lg:gap-10 lg:p-16">
+          <div className="lg:col-span-5">
+            <h2 className="section-title">Send me a request</h2>
+            <p className="mt-8 max-w-md text-lg leading-relaxed text-muted-foreground text-pretty">
+              Open to full stack and GenAI engineering roles. Send a message or email{" "}
+              <a
+                href={`mailto:${DATA.contact.email}`}
+                className="text-primary underline underline-offset-4"
+              >
+                {DATA.contact.email}
+              </a>
+              .
+            </p>
+          </div>
+          <form
+            onSubmit={handleSubmit}
+            onChange={() => setStatus((current) => (current === "sending" ? current : "idle"))}
+            className="flex flex-col gap-5 lg:col-span-7"
           >
-            {DATA.contact.email}
-          </a>
-          .
-        </p>
-      </div>
-      <form
-        onSubmit={handleSubmit}
-        onChange={() => setStatus((current) => (current === "sending" ? current : "idle"))}
-        className="flex flex-col gap-4"
-      >
-        <input
-          type="checkbox"
-          name="botcheck"
-          tabIndex={-1}
-          autoComplete="off"
-          aria-hidden
-          className="hidden"
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Name
             <input
-              required
-              name="name"
-              autoComplete="name"
-              maxLength={100}
-              className={FIELD_CLASS}
+              type="checkbox"
+              name="botcheck"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden
+              className="hidden"
             />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Email
-            <input
-              required
-              type="email"
-              name="email"
-              autoComplete="email"
-              className={FIELD_CLASS}
-            />
-          </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Name
+                <input
+                  required
+                  name="name"
+                  autoComplete="name"
+                  maxLength={100}
+                  className={FIELD_CLASS}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Email
+                <input
+                  required
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  className={FIELD_CLASS}
+                />
+              </label>
+            </div>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Message
+              <textarea required name="message" rows={5} maxLength={5000} className={FIELD_CLASS} />
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="submit"
+                disabled={status === "sending"}
+                className="group cursor-pointer gap-2 overflow-hidden disabled:opacity-100"
+              >
+                <ButtonIcon status={status} />
+                {BUTTON_LABELS[status]}
+              </Button>
+              <p role="status" className="text-sm text-muted-foreground">
+                {status === "success" && "Thank you, I will get back to you as soon as possible."}
+                {status === "error" && "Something went wrong. Please email me directly instead."}
+              </p>
+            </div>
+          </form>
         </div>
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Message
-          <textarea
-            required
-            name="message"
-            rows={5}
-            maxLength={5000}
-            className={FIELD_CLASS}
-          />
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="submit"
-            disabled={status === "sending"}
-            className="group cursor-pointer gap-2 overflow-hidden disabled:opacity-100"
-          >
-            <ButtonIcon status={status} />
-            {BUTTON_LABELS[status]}
-          </Button>
-          <p role="status" className="text-sm text-muted-foreground">
-            {status === "success" &&
-              "Thank you, I will get back to you as soon as possible."}
-            {status === "error" &&
-              "Something went wrong. Please email me directly instead."}
+      </div>
+      <footer className="border-t bg-background text-sm [&_a:hover]:text-primary">
+        <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-x-10 gap-y-3 px-6 py-6 lg:px-10">
+          <p>
+            {DATA.name}, {DATA.location}
+          </p>
+          <p className="flex gap-6">
+            <a href={DATA.contact.social.GitHub.url} target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
+            <a href={DATA.contact.social.LinkedIn.url} target="_blank" rel="noopener noreferrer">
+              LinkedIn
+            </a>
+            <a href="https://mochi.is-a.bot/" target="_blank" rel="noopener noreferrer">
+              Adopt Mochi
+            </a>
           </p>
         </div>
-      </form>
-    </div>
+      </footer>
+    </section>
   );
 }

@@ -66,6 +66,7 @@ const SHY_THOUGHTS = ["Psst... touch me!", "Hello? Click me!", "Over here! I'm f
 const THOUGHTS = ["I'm hungry...", "Pet me?", "Throw my ball!", "Don't forget me!"];
 const PET_LINES = ["Prrrrr...", "More, please!", "Right behind the ear!"];
 const FEED_LINES = ["Yum! Thank you!", "Delicious!", "Best fish ever!"];
+const SERVER_LINES = ["Warm server. Best bed.", "Do not deploy. Napping.", "I am the load balancer now."];
 const PHOTO_LINES = [
   `I love ${OWNER_NAME}!`,
   `${OWNER_NAME} is my human.`,
@@ -136,6 +137,12 @@ function saveMode(saved: SavedMode) {
 
 function isPetElement(target: EventTarget | null) {
   return target instanceof Element && target.closest("[data-pet]") !== null;
+}
+
+const CONTROLS = "a, button, input, textarea, select, label, summary, [role='button'], [contenteditable='true']";
+
+function isControl(target: EventTarget | null) {
+  return target instanceof Element && target.closest(CONTROLS) !== null;
 }
 
 export default function OnekoCat() {
@@ -399,6 +406,23 @@ export default function OnekoCat() {
       goal = null;
     }
 
+    function napOnServer(now: number) {
+      const spot = document.querySelector("[data-mochi-nap]");
+      if (!spot) return false;
+      const { left, top } = spot.getBoundingClientRect();
+      if (top < 40 || top > window.innerHeight - 40 || left > window.innerWidth) return false;
+      lastPhotoAt = now;
+      goal = {
+        x: left,
+        y: top,
+        onArrive: (arrivedAt) => {
+          pose = { name: "sleeping", until: arrivedAt + 6000 };
+          say(pick(SERVER_LINES), 4000);
+        },
+      };
+      return true;
+    }
+
     function visitPhoto(now: number) {
       const photo = document.querySelector("#hero img");
       if (!photo) return false;
@@ -447,7 +471,7 @@ export default function OnekoCat() {
         throwsLeft = PLAY_THROWS;
         playDeadline = performance.now() + PLAY_TIMEOUT_MS;
         showBall(clampX(x + 56), clampY(y));
-        say("Click anywhere to throw my ball!", 5000);
+        say("Click an empty spot to throw my ball!", 5000);
       },
       toggleSit() {
         closeMenu();
@@ -569,7 +593,8 @@ export default function OnekoCat() {
       ) {
         const wantsPhoto =
           now - lastPhotoAt > PHOTO_COOLDOWN_MS && Math.random() < 0.25;
-        if (!wantsPhoto || !visitPhoto(now)) {
+        const visited = wantsPhoto && (Math.random() < 0.5 ? napOnServer(now) : visitPhoto(now));
+        if (!visited) {
           targetX = 16 + Math.random() * (window.innerWidth - 32);
           targetY = 16 + Math.random() * (window.innerHeight - 32);
         }
@@ -641,7 +666,8 @@ export default function OnekoCat() {
     function onPress(event: MouseEvent) {
       if (isMenuOpen) closeMenu();
       if (throwsLeft > 0) {
-        throwBall(event.clientX, event.clientY);
+        // Links, buttons and fields keep working during a game. Only empty space throws.
+        if (!isControl(event.target)) throwBall(event.clientX, event.clientY);
         return;
       }
       followPointer(event);
@@ -650,18 +676,12 @@ export default function OnekoCat() {
     function onPointerDown(event: PointerEvent) {
       lastPointerType = event.pointerType;
       // A touch may be the start of a scroll, so wait for its click.
-      if (event.pointerType !== "touch" && !isPetElement(event.target)) onPress(event);
+      if (event.pointerType === "touch" || event.button !== 0) return;
+      if (!isPetElement(event.target)) onPress(event);
     }
 
-    // A throw should not also follow a link under the pointer.
     function onClickCapture(event: MouseEvent) {
-      if (isPetElement(event.target)) return;
-      const playing = throwsLeft > 0;
-      if (lastPointerType === "touch") onPress(event);
-      if (playing) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      if (lastPointerType === "touch" && !isPetElement(event.target)) onPress(event);
     }
 
     function onKeyDown(event: KeyboardEvent) {
@@ -796,7 +816,7 @@ export default function OnekoCat() {
           aria-label={`Bring ${PET_NAME} back`}
           title={`Bring ${PET_NAME} back`}
           onClick={() => actionsRef.current?.show()}
-          className="fixed bottom-20 right-4 z-40 cursor-pointer rounded-full text-primary shadow-md"
+          className="fixed bottom-4 right-4 z-40 cursor-pointer rounded-full text-primary shadow-md"
         >
           <Cat className="size-5" aria-hidden />
         </Button>

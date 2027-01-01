@@ -1,5 +1,4 @@
 import { Icons } from "@/components/icons";
-import { FileTextIcon, FolderIcon, HomeIcon } from "lucide-react";
 
 export const DATA = {
   name: "Rajdeep Sinh Chavda",
@@ -123,11 +122,6 @@ export const DATA = {
       items: ["Claude", "Cursor"],
     },
   ],
-  navbar: [
-    { href: "/", icon: HomeIcon, label: "Home" },
-    { href: "/#projects", icon: FolderIcon, label: "Projects" },
-    { href: "/Rajdeep-Sinh-Chavda-Resume.pdf", icon: FileTextIcon, label: "Resume" },
-  ],
   contact: {
     email: "chavdarajdeep77@gmail.com",
     social: {
@@ -135,19 +129,16 @@ export const DATA = {
         name: "GitHub",
         url: "https://github.com/rajdeep564",
         icon: Icons.github,
-        navbar: true,
       },
       LinkedIn: {
         name: "LinkedIn",
         url: "https://linkedin.com/in/rajdeepsinhchavda",
         icon: Icons.linkedin,
-        navbar: true,
       },
       Email: {
         name: "Send Email",
         url: "mailto:chavdarajdeep77@gmail.com",
         icon: Icons.email,
-        navbar: true,
       },
     },
   },
