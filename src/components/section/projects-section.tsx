@@ -78,9 +78,9 @@ export default function ProjectsSection() {
                   className="h-auto w-full"
                 />
               </a>
-              {screen.sample && (
+              {screen.note && (
                 <figcaption className="mt-3 text-sm text-muted-foreground">
-                  Screen redrawn with sample data
+                  {screen.note}
                 </figcaption>
               )}
             </figure>

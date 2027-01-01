@@ -115,16 +115,12 @@ export default function ContactSection() {
         <div className="mx-auto grid max-w-6xl gap-12 rounded-3xl border bg-card p-6 shadow-xl sm:p-10 lg:grid-cols-12 lg:gap-10 lg:p-16">
           <div className="lg:col-span-5">
             <h2 className="section-title">Send me a request</h2>
-            <p className="mt-8 max-w-md text-lg leading-relaxed text-muted-foreground text-pretty">
-              Open to full stack and GenAI engineering roles. Send a message or email{" "}
-              <a
-                href={`mailto:${DATA.contact.email}`}
-                className="text-primary underline underline-offset-4"
-              >
-                {DATA.contact.email}
-              </a>
-              .
-            </p>
+            <a
+              href={`mailto:${DATA.contact.email}`}
+              className="mt-8 inline-block text-lg text-primary underline underline-offset-4"
+            >
+              {DATA.contact.email}
+            </a>
           </div>
           <form
             onSubmit={handleSubmit}
